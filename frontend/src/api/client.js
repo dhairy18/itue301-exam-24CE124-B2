@@ -1,7 +1,13 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+const REQUEST_TIMEOUT_MS = 15000;
+
 export const apiRequest = async (path, options = {}, token = null) => {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error('Invalid API path');
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
@@ -11,17 +17,26 @@ export const apiRequest = async (path, options = {}, token = null) => {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const data = await response.json().catch(() => ({}));
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'omit',
+      signal: controller.signal,
+    });
 
-  return {
-    ok: response.ok,
-    status: response.status,
-    data,
-    headers: response.headers,
-  };
+    const data = await response.json().catch(() => ({}));
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      data,
+      headers: response.headers,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 };

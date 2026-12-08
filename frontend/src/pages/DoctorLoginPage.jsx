@@ -182,6 +182,7 @@ const DoctorLoginPage = () => {
             <input
               id="doc-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="doctor@clinic.in"
@@ -195,6 +196,7 @@ const DoctorLoginPage = () => {
               <input
                 id="doc-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"

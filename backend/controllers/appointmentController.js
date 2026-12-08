@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
@@ -139,6 +140,13 @@ const getAllAppointments = async (req, res, next) => {
  */
 const cancelAppointment = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid appointment ID format.',
+      });
+    }
+
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) {
       return res.status(404).json({
@@ -181,11 +189,30 @@ const cancelAppointment = async (req, res, next) => {
  */
 const updateAppointmentStatus = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid appointment ID format.',
+      });
+    }
+
     const appointment = await Appointment.findById(req.params.id);
     if (!appointment) {
       return res.status(404).json({
         success: false,
         message: 'Appointment not found.',
+      });
+    }
+
+    // Prevent IDOR: ensure doctor can only progress their own assigned appointments
+    const doctorUser = await User.findById(req.user.id).select('doctorId');
+    if (
+      doctorUser?.doctorId &&
+      appointment.doctorId.toString() !== doctorUser.doctorId.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: you can only update appointments assigned to you.',
       });
     }
 

@@ -1,9 +1,22 @@
 /**
  * Global error handler registered last in Express middleware pipeline.
- * Maps Mongoose errors (ValidationError, duplicate key 11000, CastError) to clean JSON
- * without exposing stack traces.
+ * Maps Mongoose, JWT, CORS, and JSON parse errors to clean JSON without stack traces.
  */
 const errorHandler = (err, req, res, _next) => {
+  if (err.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    return res.status(400).json({
+      success: false,
+      message: 'Malformed JSON request body.',
+    });
+  }
+
+  if (err.message === 'Origin not allowed by CORS') {
+    return res.status(403).json({
+      success: false,
+      message: 'Cross-origin request blocked by CORS policy.',
+    });
+  }
+
   if (err.name === 'ValidationError') {
     const errors = Object.values(err.errors).map((e) => e.message);
     return res.status(400).json({

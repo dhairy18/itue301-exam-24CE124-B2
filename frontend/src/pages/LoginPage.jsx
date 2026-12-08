@@ -102,6 +102,7 @@ const LoginPage = () => {
                 <input
                   id="name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ananya Verma"
@@ -113,6 +114,7 @@ const LoginPage = () => {
                 <input
                   id="phone"
                   type="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="9876543210"
@@ -128,6 +130,7 @@ const LoginPage = () => {
             <input
               id="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="patient@example.com"
@@ -141,6 +144,7 @@ const LoginPage = () => {
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"

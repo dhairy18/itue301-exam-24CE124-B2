@@ -5,12 +5,14 @@ const Doctor = require('../models/Doctor');
 const { cache, DOCTORS_CACHE_KEY } = require('../utils/cache');
 
 const SALT_ROUNDS = 10;
+// Pre-computed dummy hash for constant-time password checks when user is missing
+const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uT8hM8vG.mS9dO1v5z9h3iN9W6G5e';
 
 const signToken = (user) => {
   return jwt.sign(
     { id: user._id.toString(), role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: '1h' }
+    { algorithm: 'HS256', expiresIn: '1h' }
   );
 };
 
@@ -128,18 +130,24 @@ const login = async (req, res, next) => {
   try {
     const { email, password, portal } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required.',
+        message: 'Valid email and password strings are required.',
       });
     }
 
-    const user = await User.findOne({ email: String(email).toLowerCase().trim() }).select(
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select(
       '+password'
     );
 
     if (!user) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password.',

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const Doctor = require('../models/Doctor');
 const Appointment = require('../models/Appointment');
@@ -187,6 +188,20 @@ const getDoctorSlots = async (req, res, next) => {
     const { id } = req.params;
     const { date } = req.query;
 
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid doctor ID format.',
+      });
+    }
+
+    if (typeof date !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid date query parameter (YYYY-MM-DD) is required.',
+      });
+    }
+
     const normalizedDate = parseUtcMidnight(date);
     if (!normalizedDate) {
       return res.status(400).json({
@@ -244,6 +259,13 @@ const getDoctorSlots = async (req, res, next) => {
  */
 const toggleDoctorAvailability = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid doctor ID format.',
+      });
+    }
+
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) {
       return res.status(404).json({
@@ -309,6 +331,13 @@ const toggleDoctorAvailability = async (req, res, next) => {
  */
 const deleteDoctor = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid doctor ID format.',
+      });
+    }
+
     const doctor = await Doctor.findByIdAndDelete(req.params.id);
     if (!doctor) {
       return res.status(404).json({

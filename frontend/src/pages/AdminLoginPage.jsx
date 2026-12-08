@@ -73,6 +73,7 @@ const AdminLoginPage = () => {
             <input
               id="admin-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@medislot.com"
@@ -86,6 +87,7 @@ const AdminLoginPage = () => {
               <input
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter admin password"
