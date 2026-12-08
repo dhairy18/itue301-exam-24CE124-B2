@@ -6,6 +6,7 @@ import AdminLoginPage from './pages/AdminLoginPage';
 import AdminPanel from './pages/AdminPanel';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import DoctorLoginPage from './pages/DoctorLoginPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LoginPage from './pages/LoginPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
@@ -20,6 +21,7 @@ const App = () => {
           <Route path="/" element={<LoginPage />} />
           <Route path="/doctor-login" element={<DoctorLoginPage />} />
           <Route path="/admin-login" element={<AdminLoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route
             path="/book"
             element={

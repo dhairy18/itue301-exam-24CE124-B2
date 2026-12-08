@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import PasswordChecklist from '../components/PasswordChecklist';
 import { useAuth } from '../context/AuthContext';
+import { isPasswordStrong } from '../utils/passwordValidation';
 
 const SPECIALIZATIONS = [
   'General Physician',
@@ -37,6 +39,12 @@ const DoctorLoginPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (mode === 'register' && !isPasswordStrong(password)) {
+      setError('Please satisfy all password strength requirements.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -199,8 +207,8 @@ const DoctorLoginPage = () => {
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
-                minLength={6}
+                placeholder={mode === 'login' ? 'Enter your password' : 'Strong password (8+ chars)'}
+                minLength={mode === 'login' ? 6 : 8}
                 required
               />
               <button
@@ -246,7 +254,16 @@ const DoctorLoginPage = () => {
                 )}
               </button>
             </div>
+            {mode === 'register' && <PasswordChecklist password={password} />}
           </div>
+
+          {mode === 'login' && (
+            <div className="forgot-row">
+              <Link to="/forgot-password" className="forgot-link">
+                Forgot password?
+              </Link>
+            </div>
+          )}
 
           {error && <div className="alert alert-error">{error}</div>}
 

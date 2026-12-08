@@ -39,6 +39,16 @@ const userSchema = new mongoose.Schema(
       ref: 'Doctor',
       default: null,
     },
+    resetPasswordTokenHash: {
+      type: String,
+      select: false,
+      default: null,
+    },
+    resetPasswordExpiresAt: {
+      type: Date,
+      select: false,
+      default: null,
+    },
   },
   { timestamps: true }
 );

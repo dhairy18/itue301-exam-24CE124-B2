@@ -139,6 +139,12 @@ const AdminLoginPage = () => {
             </div>
           </div>
 
+          <div className="forgot-row">
+            <Link to="/forgot-password" className="forgot-link">
+              Forgot password?
+            </Link>
+          </div>
+
           {error && <div className="alert alert-error">{error}</div>}
 
           <button type="submit" className="btn btn-primary" disabled={loading}>

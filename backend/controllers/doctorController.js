@@ -6,6 +6,7 @@ const User = require('../models/User');
 const { cache, DOCTORS_CACHE_KEY } = require('../utils/cache');
 const { ALLOWED_TIME_SLOTS } = require('../utils/constants');
 const { isSlotPastIst, parseUtcMidnight } = require('../utils/dateUtils');
+const { validatePasswordStrength } = require('../utils/passwordValidator');
 
 /**
  * GET /api/v1/doctors
@@ -128,15 +129,23 @@ const createDoctor = async (req, res, next) => {
       isAvailable = true,
     } = req.body;
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    const pwCheck = validatePasswordStrength(password);
+    if (!pwCheck.valid) {
       return res.status(400).json({
         success: false,
-        message: 'Password is required and must be at least 6 characters long.',
+        message: pwCheck.message,
+      });
+    }
+
+    if (typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid email address is required.',
       });
     }
 
     const existingUser = await User.findOne({
-      email: String(email || '').toLowerCase().trim(),
+      email: email.toLowerCase().trim(),
     });
     if (existingUser) {
       return res.status(409).json({

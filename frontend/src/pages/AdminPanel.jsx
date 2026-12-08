@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
+import PasswordChecklist from '../components/PasswordChecklist';
 import { useAuth } from '../context/AuthContext';
+import { isPasswordStrong } from '../utils/passwordValidation';
 
 const DOCTOR_TYPES = [
   'General Physician',
@@ -75,6 +77,12 @@ const AdminPanel = () => {
 
     if (!finalSpecialization) {
       setError('Please enter a doctor specialization.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (!isPasswordStrong(password)) {
+      setError('Please satisfy all password strength requirements.');
       setSubmitting(false);
       return;
     }
@@ -353,10 +361,11 @@ const AdminPanel = () => {
                 <input
                   id="admin-doc-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  minLength={6}
+                  placeholder="Strong password (8+ chars)"
+                  minLength={8}
                   required
                 />
                 <button
@@ -369,6 +378,7 @@ const AdminPanel = () => {
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
+              <PasswordChecklist password={password} />
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={submitting}>
