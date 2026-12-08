@@ -1,6 +1,8 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Doctor = require('../models/Doctor');
+const { cache, DOCTORS_CACHE_KEY } = require('../utils/cache');
 
 const SALT_ROUNDS = 10;
 
@@ -11,6 +13,15 @@ const signToken = (user) => {
     { expiresIn: '1h' }
   );
 };
+
+const formatUserResponse = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  doctorId: user.doctorId || null,
+});
 
 /**
  * POST /api/v1/auth/register
@@ -42,15 +53,69 @@ const register = async (req, res, next) => {
     return res.status(201).json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
+      user: formatUserResponse(user),
     });
   } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/v1/auth/register-doctor
+ * Registers a new doctor account along with their Doctor profile and invalidates doctor cache.
+ */
+const registerDoctor = async (req, res, next) => {
+  let createdDoctor = null;
+  try {
+    const { name, email, password, phone, specialization, consultationFee } = req.body;
+
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password is required and must be at least 6 characters long.',
+      });
+    }
+
+    const existingUser = await User.findOne({
+      email: String(email || '').toLowerCase().trim(),
+    });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this email already exists.',
+      });
+    }
+
+    createdDoctor = await Doctor.create({
+      name,
+      specialization,
+      consultationFee: Number(consultationFee),
+      isAvailable: true,
+    });
+
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+    const user = await User.create({
+      name: createdDoctor.name,
+      email,
+      password: hashedPassword,
+      phone,
+      role: 'doctor',
+      doctorId: createdDoctor._id,
+    });
+
+    cache.del(DOCTORS_CACHE_KEY);
+    const token = signToken(user);
+
+    return res.status(201).json({
+      success: true,
+      token,
+      user: formatUserResponse(user),
+      doctor: createdDoctor,
+    });
+  } catch (err) {
+    if (createdDoctor) {
+      await Doctor.findByIdAndDelete(createdDoctor._id).catch(() => {});
+    }
     next(err);
   }
 };
@@ -61,7 +126,7 @@ const register = async (req, res, next) => {
  */
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, portal } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -89,18 +154,26 @@ const login = async (req, res, next) => {
       });
     }
 
+    if (portal === 'patient' && user.role !== 'patient') {
+      return res.status(403).json({
+        success: false,
+        message: 'This is the Patient login portal. Please sign in through the Doctor Portal.',
+      });
+    }
+
+    if (portal === 'doctor' && user.role !== 'doctor') {
+      return res.status(403).json({
+        success: false,
+        message: 'This is the Doctor login portal. Please sign in through the Patient Portal.',
+      });
+    }
+
     const token = signToken(user);
 
     return res.status(200).json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
+      user: formatUserResponse(user),
     });
   } catch (err) {
     next(err);
@@ -109,5 +182,6 @@ const login = async (req, res, next) => {
 
 module.exports = {
   register,
+  registerDoctor,
   login,
 };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -17,7 +17,7 @@ const TIME_SLOTS = [
 const getTodayISO = () => new Date().toISOString().split('T')[0];
 
 const BookAppointmentPage = () => {
-  const { token, logout } = useAuth();
+  const { token, role, logout } = useAuth();
   const navigate = useNavigate();
 
   const [doctors, setDoctors] = useState([]);
@@ -32,6 +32,7 @@ const BookAppointmentPage = () => {
   const [bookedAppointmentNo, setBookedAppointmentNo] = useState('');
 
   useEffect(() => {
+    if (role !== 'patient') return;
     let ignore = false;
 
     const loadDoctors = async () => {
@@ -62,7 +63,11 @@ const BookAppointmentPage = () => {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [role]);
+
+  if (role === 'doctor') {
+    return <Navigate to="/doctor" replace />;
+  }
 
   // Derive payable fee during render instead of storing in separate state
   const selectedDoctor = doctors.find((d) => d._id === doctorId);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import AppointmentCard from '../components/AppointmentCard';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +16,7 @@ const STATUS_OPTIONS = [
 const VISIT_TYPE_OPTIONS = ['All', 'in-person', 'video'];
 
 const MyAppointmentsPage = () => {
-  const { token, logout } = useAuth();
+  const { token, role, logout } = useAuth();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
@@ -28,6 +28,7 @@ const MyAppointmentsPage = () => {
   const [visitTypeFilter, setVisitTypeFilter] = useState('All');
 
   useEffect(() => {
+    if (role !== 'patient') return;
     let ignore = false;
 
     const fetchAppointments = async () => {
@@ -72,7 +73,11 @@ const MyAppointmentsPage = () => {
     return () => {
       ignore = true;
     };
-  }, [token, logout, navigate]);
+  }, [role, token, logout, navigate]);
+
+  if (role === 'doctor') {
+    return <Navigate to="/doctor" replace />;
+  }
 
   const handleCancel = async (appointmentNo) => {
     setActionError('');

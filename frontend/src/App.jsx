@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
 import BookAppointmentPage from './pages/BookAppointmentPage';
+import DoctorLoginPage from './pages/DoctorLoginPage';
 import LoginPage from './pages/LoginPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
@@ -15,6 +16,7 @@ const App = () => {
       <main className="main-content">
         <Routes>
           <Route path="/" element={<LoginPage />} />
+          <Route path="/doctor-login" element={<DoctorLoginPage />} />
           <Route
             path="/book"
             element={

@@ -7,8 +7,9 @@ const NavBar = () => {
   const location = useLocation();
 
   const handleLogout = () => {
+    const wasDoctor = role === 'doctor';
     logout();
-    navigate('/');
+    navigate(wasDoctor ? '/doctor-login' : '/');
   };
 
   const isActive = (path) => (location.pathname === path ? 'nav-link active' : 'nav-link');
@@ -23,11 +24,17 @@ const NavBar = () => {
 
         <nav className="nav-links" aria-label="Main navigation">
           {!token && (
-            <Link to="/" className={isActive('/')}>
-              Login
-            </Link>
+            <>
+              <Link to="/" className={isActive('/')}>
+                Patient Login
+              </Link>
+              <Link to="/doctor-login" className={isActive('/doctor-login')}>
+                Doctor Login
+              </Link>
+            </>
           )}
-          {token && (
+
+          {token && role === 'patient' && (
             <>
               <Link to="/book" className={isActive('/book')}>
                 Book Appointment
@@ -35,12 +42,13 @@ const NavBar = () => {
               <Link to="/my-appointments" className={isActive('/my-appointments')}>
                 My Appointments
               </Link>
-              {role === 'doctor' && (
-                <Link to="/doctor" className={isActive('/doctor')}>
-                  Doctor Panel
-                </Link>
-              )}
             </>
+          )}
+
+          {token && role === 'doctor' && (
+            <Link to="/doctor" className={isActive('/doctor')}>
+              Doctor Panel
+            </Link>
           )}
         </nav>
 

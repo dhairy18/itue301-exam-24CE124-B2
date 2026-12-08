@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,8 +13,12 @@ const LoginPage = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { token, role, login } = useAuth();
   const navigate = useNavigate();
+
+  if (token) {
+    return <Navigate to={role === 'doctor' ? '/doctor' : '/book'} replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,7 +30,7 @@ const LoginPage = () => {
         mode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register';
       const payload =
         mode === 'login'
-          ? { email, password }
+          ? { email, password, portal: 'patient' }
           : { name, email, phone, password };
 
       const { ok, data } = await apiRequest(endpoint, {
@@ -40,11 +44,7 @@ const LoginPage = () => {
       }
 
       login(data.user, data.token);
-      if (data.user?.role === 'doctor') {
-        navigate('/doctor');
-      } else {
-        navigate('/book');
-      }
+      navigate('/book');
     } catch {
       setError('Unable to reach the server. Please check if the backend is running.');
     } finally {
@@ -52,40 +52,20 @@ const LoginPage = () => {
     }
   };
 
-  const fillDemo = (demoEmail, demoPassword) => {
-    setMode('login');
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setError('');
-  };
-
   return (
     <section className="auth-layout">
       <div className="auth-hero">
-        <span className="eyebrow">Multi-Speciality Clinic Platform</span>
-        <h1>Fast, clash-free clinic scheduling for patients &amp; doctors.</h1>
+        <span className="eyebrow">Patient Portal</span>
+        <h1>Book trusted clinic visits without waiting on the phone.</h1>
         <p>
-          Book in-person or video consultations (20% off video visits), track real-time
-          visit progress, and eliminate double-booked slots.
+          Choose your specialist, pick an available 30-minute OPD slot, or save 20%
+          with online video consultations—all tracked in one place.
         </p>
-        <div className="demo-box">
-          <p className="demo-title">Quick Demo Logins (Seeded Accounts)</p>
-          <div className="demo-buttons">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => fillDemo('patient@medislot.com', 'Patient@123')}
-            >
-              Patient Demo
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => fillDemo('doctor@medislot.com', 'Doctor@123')}
-            >
-              Doctor Demo
-            </button>
-          </div>
+        <div className="portal-switch-box">
+          <span>Are you a practicing doctor?</span>
+          <Link to="/doctor-login" className="inline-link">
+            Go to Doctor Portal →
+          </Link>
         </div>
       </div>
 
@@ -128,7 +108,7 @@ const LoginPage = () => {
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="phone">Phone (10 digits)</label>
+                <label htmlFor="phone">Mobile Number (10 digits)</label>
                 <input
                   id="phone"
                   type="tel"
@@ -149,7 +129,7 @@ const LoginPage = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="patient@example.com"
               required
             />
           </div>
@@ -217,7 +197,7 @@ const LoginPage = () => {
             {loading
               ? 'Please wait...'
               : mode === 'login'
-              ? 'Sign In to MediSlot'
+              ? 'Sign In as Patient'
               : 'Create Patient Account'}
           </button>
         </form>

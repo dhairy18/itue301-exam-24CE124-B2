@@ -36,12 +36,14 @@ const seedDatabase = async () => {
   await connectDB();
 
   try {
+    let primaryDoctor = null;
     for (const doc of doctorsSeed) {
-      await Doctor.findOneAndUpdate(
+      const saved = await Doctor.findOneAndUpdate(
         { name: doc.name, specialization: doc.specialization },
         doc,
         { upsert: true, new: true, runValidators: true }
       );
+      if (!primaryDoctor) primaryDoctor = saved;
     }
     console.log(`[SEED] Seeded ${doctorsSeed.length} doctors (1 unavailable).`);
 
@@ -54,6 +56,7 @@ const seedDatabase = async () => {
         password: doctorPassword,
         phone: '9876543210',
         role: 'doctor',
+        doctorId: primaryDoctor?._id || null,
       },
       { upsert: true, new: true, runValidators: true }
     );

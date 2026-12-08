@@ -9,12 +9,36 @@ const NEXT_STATUS_MAP = {
   'in-consultation': 'completed',
 };
 
+const NEXT_ACTION_LABEL = {
+  booked: 'Check In Patient',
+  'checked-in': 'Start Consultation',
+  'in-consultation': 'Complete Visit',
+};
+
+const STATUS_BADGE_MAP = {
+  booked: { bg: '#dbeafe', text: '#1d4ed8', border: '#93c5fd' },
+  'checked-in': { bg: '#ccfbf1', text: '#0f766e', border: '#5eead4' },
+  'in-consultation': { bg: '#ffedd5', text: '#c2410c', border: '#fdba74' },
+  completed: { bg: '#dcfce7', text: '#15803d', border: '#86efac' },
+  cancelled: { bg: '#f1f5f9', text: '#475569', border: '#cbd5e1' },
+};
+
+const formatDateDDMMYYYY = (value) => {
+  if (!value) return 'N/A';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  const day = String(parsed.getUTCDate()).padStart(2, '0');
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+  const year = parsed.getUTCFullYear();
+  return `${day}/${month}/${year}`;
+};
+
 const DoctorPanel = () => {
-  const { token, role, logout } = useAuth();
+  const { user, token, role, logout } = useAuth();
   const navigate = useNavigate();
 
-  const [doctors, setDoctors] = useState([]);
   const [appointments, setAppointments] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('All');
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -23,34 +47,34 @@ const DoctorPanel = () => {
     if (role !== 'doctor') return;
     let ignore = false;
 
-    const loadDoctorWorkspace = async () => {
+    const loadDoctorSchedule = async () => {
       setLoading(true);
       setError('');
 
       try {
-        const [docRes, apptRes] = await Promise.all([
-          apiRequest('/api/v1/doctors', { method: 'GET' }),
-          apiRequest('/api/v1/appointments', { method: 'GET' }, token),
-        ]);
+        const apptRes = await apiRequest('/api/v1/appointments', { method: 'GET' }, token);
 
         if (apptRes.status === 401) {
           logout();
-          navigate('/');
+          navigate('/doctor-login');
           return;
         }
 
         if (!ignore) {
-          if (docRes.ok) setDoctors(docRes.data?.data || []);
-          if (apptRes.ok) setAppointments(apptRes.data?.data || []);
+          if (apptRes.ok) {
+            setAppointments(apptRes.data?.data || []);
+          } else {
+            setError(apptRes.data?.message || 'Unable to load patient queue.');
+          }
         }
       } catch {
-        if (!ignore) setError('Failed to load doctor dashboard data.');
+        if (!ignore) setError('Failed to load doctor schedule.');
       } finally {
         if (!ignore) setLoading(false);
       }
     };
 
-    loadDoctorWorkspace();
+    loadDoctorSchedule();
     return () => {
       ignore = true;
     };
@@ -59,33 +83,6 @@ const DoctorPanel = () => {
   if (role !== 'doctor') {
     return <Navigate to="/my-appointments" replace />;
   }
-
-  const handleToggleAvailability = async (doctorId) => {
-    setMessage('');
-    setError('');
-    try {
-      const { ok, status, data } = await apiRequest(
-        `/api/v1/doctors/${doctorId}`,
-        { method: 'PATCH' },
-        token
-      );
-      if (status === 401) {
-        logout();
-        navigate('/');
-        return;
-      }
-      if (!ok) {
-        setError(data.message || 'Unable to update doctor availability.');
-        return;
-      }
-      setDoctors((prev) =>
-        prev.map((d) => (d._id === doctorId ? data.data : d))
-      );
-      setMessage(`Updated availability for ${data.data.name} (cache invalidated).`);
-    } catch {
-      setError('Network error updating availability.');
-    }
-  };
 
   const handleAdvanceStatus = async (appointmentId) => {
     setMessage('');
@@ -98,7 +95,7 @@ const DoctorPanel = () => {
       );
       if (status === 401) {
         logout();
-        navigate('/');
+        navigate('/doctor-login');
         return;
       }
       if (!ok) {
@@ -116,14 +113,65 @@ const DoctorPanel = () => {
     }
   };
 
+  const counts = {
+    total: appointments.length,
+    booked: appointments.filter((a) => a.status === 'booked').length,
+    checkedIn: appointments.filter((a) => a.status === 'checked-in').length,
+    inConsult: appointments.filter((a) => a.status === 'in-consultation').length,
+    completed: appointments.filter((a) => a.status === 'completed').length,
+  };
+
+  const visibleAppointments = appointments.filter(
+    (a) => statusFilter === 'All' || a.status === statusFilter
+  );
+
   return (
     <section className="page-container">
       <div className="page-header">
         <div>
           <h1>Doctor Panel</h1>
           <p className="subtitle">
-            Lazy-loaded clinical console for patient visit progression and availability management.
+            Welcome, {user?.name || 'Doctor'} — manage your patient OPD queue and consultation flow.
           </p>
+        </div>
+
+        <div className="filter-control">
+          <label htmlFor="doc-status-filter">Filter Queue</label>
+          <select
+            id="doc-status-filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="All">All Appointments</option>
+            <option value="booked">Booked</option>
+            <option value="checked-in">Checked-In</option>
+            <option value="in-consultation">In Consultation</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <span className="kpi-label">Total Appointments</span>
+          <strong className="kpi-value">{counts.total}</strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Booked / Waiting</span>
+          <strong className="kpi-value">{counts.booked}</strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Checked-In</span>
+          <strong className="kpi-value">{counts.checkedIn}</strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">In Consultation</span>
+          <strong className="kpi-value">{counts.inConsult}</strong>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Completed</span>
+          <strong className="kpi-value">{counts.completed}</strong>
         </div>
       </div>
 
@@ -131,70 +179,56 @@ const DoctorPanel = () => {
       {error && <div className="alert alert-error">{error}</div>}
 
       {loading ? (
-        <div className="loading-box">Loading doctor schedule...</div>
+        <div className="loading-box">Loading patient queue...</div>
       ) : (
-        <div className="doctor-panel-grid">
-          <div className="card">
-            <h2>Doctor Availability (Cache Invalidating)</h2>
+        <div className="card">
+          <h2 className="section-title">Patient Status Queue</h2>
+          {visibleAppointments.length === 0 ? (
+            <p className="muted">No patient appointments match this filter.</p>
+          ) : (
             <div className="list-stack">
-              {doctors.map((doc) => (
-                <div key={doc._id} className="doctor-row">
-                  <div>
-                    <strong>{doc.name}</strong>
-                    <div className="muted">
-                      {doc.specialization} · ₹{doc.consultationFee}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${
-                      doc.isAvailable ? 'btn-secondary' : 'btn-primary'
-                    }`}
-                    onClick={() => handleToggleAvailability(doc._id)}
-                  >
-                    {doc.isAvailable ? 'Available (Set Unavailable)' : 'Unavailable (Set Available)'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <h2>Patient Status Queue</h2>
-            {appointments.length === 0 ? (
-              <p className="muted">No patient appointments scheduled yet.</p>
-            ) : (
-              <div className="list-stack">
-                {appointments.map((appt) => {
-                  const nextStatus = NEXT_STATUS_MAP[appt.status];
-                  return (
-                    <div key={appt._id} className="doctor-row">
-                      <div>
-                        <strong>
-                          {appt.appointmentNo} — {appt.patientId?.name || 'Patient'}
-                        </strong>
-                        <div className="muted">
-                          {appt.doctorId?.name} · {appt.date?.slice(0, 10)} at {appt.timeSlot} ·{' '}
-                          <span className="inline-status">{appt.status}</span>
-                        </div>
-                      </div>
-                      {nextStatus ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => handleAdvanceStatus(appt._id)}
+              {visibleAppointments.map((appt) => {
+                const nextStatus = NEXT_STATUS_MAP[appt.status];
+                const badge = STATUS_BADGE_MAP[appt.status] || STATUS_BADGE_MAP.booked;
+                return (
+                  <div key={appt._id} className="doctor-row">
+                    <div className="doctor-row-info">
+                      <div className="doctor-row-top">
+                        <strong>{appt.patientId?.name || 'Patient'}</strong>
+                        <span className="appointment-no">{appt.appointmentNo}</span>
+                        {appt.visitType === 'video' && <span className="video-tag">VIDEO</span>}
+                        <span
+                          className="status-pill"
+                          style={{
+                            backgroundColor: badge.bg,
+                            color: badge.text,
+                            borderColor: badge.border,
+                          }}
                         >
-                          Move to {nextStatus}
-                        </button>
-                      ) : (
-                        <span className="muted-tag">{appt.status}</span>
-                      )}
+                          {appt.status}
+                        </span>
+                      </div>
+                      <div className="muted">
+                        {formatDateDDMMYYYY(appt.date)} at {appt.timeSlot} · {appt.visitType} · ₹{appt.fee}
+                        {appt.patientId?.phone ? ` · Ph: +91 ${appt.patientId.phone}` : ''}
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    {nextStatus ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleAdvanceStatus(appt._id)}
+                      >
+                        {NEXT_ACTION_LABEL[appt.status]}
+                      </button>
+                    ) : (
+                      <span className="muted-tag">{appt.status}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>

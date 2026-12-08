@@ -1,5 +1,6 @@
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const User = require('../models/User');
 const appointmentEvents = require('../events/appointmentEvents');
 const { STATUS_PROGRESSION } = require('../utils/constants');
 
@@ -105,9 +106,12 @@ const getMyAppointments = async (req, res, next) => {
  * GET /api/v1/appointments
  * Doctor-only listing of clinic appointments for DoctorPanel status management.
  */
-const getAllAppointments = async (_req, res, next) => {
+const getAllAppointments = async (req, res, next) => {
   try {
-    const appointments = await Appointment.find()
+    const doctorUser = await User.findById(req.user.id).select('doctorId');
+    const filter = doctorUser?.doctorId ? { doctorId: doctorUser.doctorId } : {};
+
+    const appointments = await Appointment.find(filter)
       .sort({ date: -1, timeSlot: 1 })
       .populate('doctorId', 'name specialization')
       .populate('patientId', 'name phone email');
