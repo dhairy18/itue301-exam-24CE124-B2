@@ -1,22 +1,10 @@
 const mongoose = require('mongoose');
 const { ALLOWED_TIME_SLOTS, ALLOWED_VISIT_TYPES } = require('../utils/constants');
-
-/**
- * Normalizes a date string (YYYY-MM-DD or ISO) to UTC midnight.
- * Returns null if invalid.
- */
-const parseUtcMidnight = (value) => {
-  if (!value) return null;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return new Date(
-    Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate())
-  );
-};
+const { getIstClock, isSlotPastIst, parseUtcMidnight } = require('../utils/dateUtils');
 
 /**
  * Pre-DB validation for POST /api/v1/appointments.
- * Validates doctorId, non-past date, allowed timeSlot, and allowed visitType.
+ * Validates doctorId, non-past date/slot in IST, allowed timeSlot, and allowed visitType.
  */
 const validateAppointment = (req, res, next) => {
   const { doctorId, date, timeSlot, visitType } = req.body;
@@ -36,11 +24,8 @@ const validateAppointment = (req, res, next) => {
     });
   }
 
-  const now = new Date();
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  );
-  if (appointmentDate < todayUtc) {
+  const { todayIstUtc } = getIstClock();
+  if (appointmentDate < todayIstUtc) {
     return res.status(400).json({
       success: false,
       message: 'Appointment date cannot be in the past.',
@@ -51,6 +36,13 @@ const validateAppointment = (req, res, next) => {
     return res.status(400).json({
       success: false,
       message: `Invalid timeSlot. Allowed slots: ${ALLOWED_TIME_SLOTS.join(', ')}`,
+    });
+  }
+
+  if (isSlotPastIst(appointmentDate, timeSlot)) {
+    return res.status(400).json({
+      success: false,
+      message: `The ${timeSlot} IST slot has already passed for today. Please choose an upcoming slot.`,
     });
   }
 

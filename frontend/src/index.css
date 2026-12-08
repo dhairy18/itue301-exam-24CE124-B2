@@ -377,6 +377,104 @@ select:focus {
   font-size: 0.8rem;
 }
 
+.slots-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.btn-link {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.6rem;
+}
+
+.slot-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.6rem 0.45rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.slot-pill:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: #f0fdfa;
+}
+
+.slot-pill.selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.slot-pill.selected .slot-tag {
+  color: #ccfbf1;
+}
+
+.slot-pill:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.slot-pill.disabled-booked {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.slot-time {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.slot-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.slot-pill:disabled .slot-tag {
+  color: inherit;
+}
+
+.slot-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+  font-weight: 500;
+}
+
+@media (max-width: 540px) {
+  .slot-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .alert {
   padding: 0.85rem 1rem;
   border-radius: 8px;

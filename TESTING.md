@@ -126,6 +126,13 @@ Import [`postman_collection.json`](./postman_collection.json) into Postman. All 
 
 ---
 
+### 4b. Get Real-Time Doctor Slots (IST-Aware)
+- **Method:** `GET`
+- **URL:** `http://localhost:5000/api/v1/doctors/<doctorId>/slots?date=2026-12-15`
+- **Expected (`200 OK`):** Returns all 8 slots with `status` (`available` | `booked` | `past` | `unavailable`) and `available` boolean.
+
+---
+
 ### 5. Toggle Doctor Availability (Doctor Only, Invalidates Cache)
 - **Method:** `PATCH`
 - **URL:** `http://localhost:5000/api/v1/doctors/<doctorId>`

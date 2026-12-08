@@ -1,5 +1,8 @@
 const Doctor = require('../models/Doctor');
+const Appointment = require('../models/Appointment');
 const { cache, DOCTORS_CACHE_KEY } = require('../utils/cache');
+const { ALLOWED_TIME_SLOTS } = require('../utils/constants');
+const { isSlotPastIst, parseUtcMidnight } = require('../utils/dateUtils');
 
 /**
  * GET /api/v1/doctors
@@ -25,6 +28,66 @@ const getDoctors = async (_req, res, next) => {
       success: true,
       count: doctors.length,
       data: doctors,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/v1/doctors/:id/slots?date=YYYY-MM-DD
+ * Returns real-time per-slot availability (available | booked | past | unavailable) for a doctor and date.
+ */
+const getDoctorSlots = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { date } = req.query;
+
+    const normalizedDate = parseUtcMidnight(date);
+    if (!normalizedDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid date query parameter (YYYY-MM-DD) is required.',
+      });
+    }
+
+    const doctor = await Doctor.findById(id).lean();
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor not found.',
+      });
+    }
+
+    const bookedAppointments = await Appointment.find({
+      doctorId: id,
+      date: normalizedDate,
+      status: { $ne: 'cancelled' },
+    })
+      .select('timeSlot')
+      .lean();
+
+    const bookedSet = new Set(bookedAppointments.map((a) => a.timeSlot));
+
+    const slots = ALLOWED_TIME_SLOTS.map((timeSlot) => {
+      if (!doctor.isAvailable) {
+        return { timeSlot, status: 'unavailable', available: false };
+      }
+      if (bookedSet.has(timeSlot)) {
+        return { timeSlot, status: 'booked', available: false };
+      }
+      if (isSlotPastIst(normalizedDate, timeSlot)) {
+        return { timeSlot, status: 'past', available: false };
+      }
+      return { timeSlot, status: 'available', available: true };
+    });
+
+    return res.status(200).json({
+      success: true,
+      doctorId: doctor._id,
+      doctorAvailable: doctor.isAvailable,
+      date: normalizedDate.toISOString().split('T')[0],
+      data: slots,
     });
   } catch (err) {
     next(err);
@@ -65,5 +128,6 @@ const toggleDoctorAvailability = async (req, res, next) => {
 
 module.exports = {
   getDoctors,
+  getDoctorSlots,
   toggleDoctorAvailability,
 };

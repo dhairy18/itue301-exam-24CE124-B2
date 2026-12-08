@@ -58,8 +58,16 @@ const appointmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound index for doctor slot-clash lookups and patient appointment history
-appointmentSchema.index({ doctorId: 1, date: 1, timeSlot: 1 });
+// Atomic partial unique index prevents double-booking non-cancelled slots across concurrent requests
+appointmentSchema.index(
+  { doctorId: 1, date: 1, timeSlot: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['booked', 'checked-in', 'in-consultation', 'completed'] },
+    },
+  }
+);
 appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);

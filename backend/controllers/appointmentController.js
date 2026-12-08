@@ -78,6 +78,13 @@ const bookAppointment = async (req, res, next) => {
       data: appointment,
     });
   } catch (err) {
+    // Handle atomic partial unique index race condition cleanly as 409 Conflict
+    if (err.code === 11000 && err.keyPattern && err.keyPattern.doctorId) {
+      return res.status(409).json({
+        success: false,
+        message: 'This slot was just booked by another patient. Please pick another slot.',
+      });
+    }
     next(err);
   }
 };

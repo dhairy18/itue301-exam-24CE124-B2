@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-const TIME_SLOTS = [
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-];
+const getTodayIstISO = () => {
+  const istMs = Date.now() + 330 * 60 * 1000;
+  return new Date(istMs).toISOString().split('T')[0];
+};
 
-const getTodayISO = () => new Date().toISOString().split('T')[0];
+const SLOT_STATUS_LABEL = {
+  available: 'Open',
+  booked: 'Booked',
+  past: 'Passed',
+  unavailable: 'Off',
+};
 
 const BookAppointmentPage = () => {
   const { token, role, logout } = useAuth();
@@ -23,9 +22,12 @@ const BookAppointmentPage = () => {
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [doctorId, setDoctorId] = useState('');
-  const [date, setDate] = useState(getTodayISO());
-  const [timeSlot, setTimeSlot] = useState('09:00');
+  const [date, setDate] = useState(getTodayIstISO());
+  const [timeSlot, setTimeSlot] = useState('');
   const [visitType, setVisitType] = useState('in-person');
+
+  const [slots, setSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -65,6 +67,36 @@ const BookAppointmentPage = () => {
     };
   }, [role]);
 
+  const fetchSlots = useCallback(async (targetDoctorId, targetDate) => {
+    if (!targetDoctorId || !targetDate) return;
+    setLoadingSlots(true);
+    try {
+      const { ok, data } = await apiRequest(
+        `/api/v1/doctors/${targetDoctorId}/slots?date=${encodeURIComponent(targetDate)}`
+      );
+      if (ok && Array.isArray(data.data)) {
+        setSlots(data.data);
+        setTimeSlot((current) => {
+          const stillAvailable = data.data.find(
+            (s) => s.timeSlot === current && s.available
+          );
+          if (stillAvailable) return current;
+          const firstOpen = data.data.find((s) => s.available);
+          return firstOpen ? firstOpen.timeSlot : '';
+        });
+      }
+    } catch {
+      setSlots([]);
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (role !== 'patient' || !doctorId || !date) return;
+    fetchSlots(doctorId, date);
+  }, [role, doctorId, date, fetchSlots]);
+
   if (role === 'doctor') {
     return <Navigate to="/doctor" replace />;
   }
@@ -77,10 +109,18 @@ const BookAppointmentPage = () => {
       : selectedDoctor.consultationFee
     : null;
 
+  const hasAvailableSlot = slots.some((s) => s.available);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setBookedAppointmentNo('');
+
+    if (!timeSlot) {
+      setError('Please select an available time slot.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -106,10 +146,14 @@ const BookAppointmentPage = () => {
 
       if (!ok) {
         setError(data.message || 'Could not book appointment.');
+        if (status === 409) {
+          fetchSlots(doctorId, date);
+        }
         return;
       }
 
       setBookedAppointmentNo(data.data?.appointmentNo || '');
+      fetchSlots(doctorId, date);
     } catch {
       setError('Network error while booking appointment. Please try again.');
     } finally {
@@ -123,7 +167,7 @@ const BookAppointmentPage = () => {
         <div>
           <h1>Book an Appointment</h1>
           <p className="subtitle">
-            Select a doctor, preferred date, time slot, and visit mode. Video visits receive a 20% discount.
+            Real-time IST slot availability with instant atomic locking. Video visits receive a 20% discount.
           </p>
         </div>
       </div>
@@ -159,7 +203,7 @@ const BookAppointmentPage = () => {
                 <input
                   id="date"
                   type="date"
-                  min={getTodayISO()}
+                  min={getTodayIstISO()}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
@@ -167,33 +211,66 @@ const BookAppointmentPage = () => {
               </div>
 
               <div className="form-group">
-                <label htmlFor="timeSlot">Time Slot</label>
+                <label htmlFor="visitType">Visit Type</label>
                 <select
-                  id="timeSlot"
-                  value={timeSlot}
-                  onChange={(e) => setTimeSlot(e.target.value)}
+                  id="visitType"
+                  value={visitType}
+                  onChange={(e) => setVisitType(e.target.value)}
                   required
                 >
-                  {TIME_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
-                  ))}
+                  <option value="in-person">In-Person Consultation (100% Fee)</option>
+                  <option value="video">Video Consultation (80% Fee)</option>
                 </select>
               </div>
             </div>
 
             <div className="form-group">
-              <label htmlFor="visitType">Visit Type</label>
-              <select
-                id="visitType"
-                value={visitType}
-                onChange={(e) => setVisitType(e.target.value)}
-                required
-              >
-                <option value="in-person">In-Person Consultation (100% Fee)</option>
-                <option value="video">Video Consultation (80% Fee)</option>
-              </select>
+              <div className="slots-header">
+                <label>Time Slot (IST)</label>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => fetchSlots(doctorId, date)}
+                  disabled={loadingSlots}
+                >
+                  {loadingSlots ? 'Refreshing...' : '↻ Refresh live slots'}
+                </button>
+              </div>
+
+              {loadingSlots ? (
+                <div className="loading-box">Checking live slot availability...</div>
+              ) : (
+                <>
+                  <div className="slot-grid" role="radiogroup" aria-label="Available time slots">
+                    {slots.map((slot) => {
+                      const isSelected = timeSlot === slot.timeSlot && slot.available;
+                      return (
+                        <button
+                          key={slot.timeSlot}
+                          type="button"
+                          disabled={!slot.available}
+                          onClick={() => setTimeSlot(slot.timeSlot)}
+                          className={`slot-pill ${
+                            isSelected ? 'selected' : ''
+                          } ${!slot.available ? `disabled-${slot.status}` : ''}`}
+                        >
+                          <span className="slot-time">{slot.timeSlot}</span>
+                          <span className="slot-tag">
+                            {SLOT_STATUS_LABEL[slot.status] || slot.status}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!hasAvailableSlot && slots.length > 0 && (
+                    <p className="slot-hint">
+                      {selectedDoctor && !selectedDoctor.isAvailable
+                        ? 'This doctor is currently unavailable. Please choose another specialist.'
+                        : 'No open slots remain for this date (already booked or passed in IST). Please pick another date.'}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
 
             <div className="fee-banner">
@@ -218,9 +295,9 @@ const BookAppointmentPage = () => {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={submitting || !doctorId}
+              disabled={submitting || !doctorId || !timeSlot}
             >
-              {submitting ? 'Booking...' : 'Confirm Booking'}
+              {submitting ? 'Locking & Booking...' : 'Confirm Booking'}
             </button>
           </form>
         )}

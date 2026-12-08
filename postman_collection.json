@@ -137,6 +137,19 @@
       }
     },
     {
+      "name": "5b. Get Doctor Real-Time Slots",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/doctors/{{doctorId}}/slots?date=2026-12-15",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "doctors", "{{doctorId}}", "slots"],
+          "query": [{ "key": "date", "value": "2026-12-15" }]
+        }
+      }
+    },
+    {
       "name": "6. Toggle Doctor Availability (Doctor Only)",
       "request": {
         "method": "PATCH",
