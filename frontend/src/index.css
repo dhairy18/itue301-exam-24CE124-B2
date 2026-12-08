@@ -278,6 +278,43 @@ select:focus {
   border-color: var(--primary);
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 2.65rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--primary);
+  background: var(--bg);
+}
+
+.password-toggle-btn:focus-visible {
+  outline: 2px solid rgba(15, 118, 110, 0.35);
+}
+
 .btn {
   border: none;
   border-radius: 8px;
