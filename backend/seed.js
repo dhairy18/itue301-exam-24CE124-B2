@@ -5,58 +5,33 @@ const connectDB = require('./config/db');
 const Doctor = require('./models/Doctor');
 const User = require('./models/User');
 
-const doctorsSeed = [
-  {
-    name: 'Dr. Aarav Sharma',
-    specialization: 'Cardiology',
-    consultationFee: 800,
-    isAvailable: true,
-  },
-  {
-    name: 'Dr. Priya Patel',
-    specialization: 'Dermatology',
-    consultationFee: 500,
-    isAvailable: true,
-  },
-  {
-    name: 'Dr. Rohan Mehta',
-    specialization: 'Orthopedics',
-    consultationFee: 1000,
-    isAvailable: true,
-  },
-  {
-    name: 'Dr. Kavita Nair',
-    specialization: 'Neurology',
-    consultationFee: 1200,
-    isAvailable: false,
-  },
-];
-
+/**
+ * Seeds default Admin and Patient accounts and removes any legacy hardcoded doctors.
+ * Doctors are added dynamically by Admin via the Admin Panel or Doctor Register.
+ */
 const seedDatabase = async () => {
   await connectDB();
 
   try {
-    let primaryDoctor = null;
-    for (const doc of doctorsSeed) {
-      const saved = await Doctor.findOneAndUpdate(
-        { name: doc.name, specialization: doc.specialization },
-        doc,
-        { upsert: true, new: true, runValidators: true }
-      );
-      if (!primaryDoctor) primaryDoctor = saved;
-    }
-    console.log(`[SEED] Seeded ${doctorsSeed.length} doctors (1 unavailable).`);
+    // Remove previously hardcoded demo doctors if present
+    const legacyNames = [
+      'Dr. Aarav Sharma',
+      'Dr. Priya Patel',
+      'Dr. Rohan Mehta',
+      'Dr. Kavita Nair',
+    ];
+    await Doctor.deleteMany({ name: { $in: legacyNames } });
+    await User.deleteMany({ email: 'doctor@medislot.com' });
 
-    const doctorPassword = await bcrypt.hash('Doctor@123', 10);
+    const adminPassword = await bcrypt.hash('Admin@123', 10);
     await User.findOneAndUpdate(
-      { email: 'doctor@medislot.com' },
+      { email: 'admin@medislot.com' },
       {
-        name: 'Dr. Aarav Sharma',
-        email: 'doctor@medislot.com',
-        password: doctorPassword,
-        phone: '9876543210',
-        role: 'doctor',
-        doctorId: primaryDoctor?._id || null,
+        name: 'Clinic Admin',
+        email: 'admin@medislot.com',
+        password: adminPassword,
+        phone: '9999999999',
+        role: 'admin',
       },
       { upsert: true, new: true, runValidators: true }
     );
@@ -74,7 +49,7 @@ const seedDatabase = async () => {
       { upsert: true, new: true, runValidators: true }
     );
 
-    console.log('[SEED] Seeded demo accounts: doctor@medislot.com & patient@medislot.com');
+    console.log('[SEED] Cleared hardcoded doctors. Seeded Admin (admin@medislot.com / Admin@123) and Patient (patient@medislot.com / Patient@123).');
   } catch (err) {
     console.error('[SEED] Error seeding database:', err.message);
     process.exitCode = 1;

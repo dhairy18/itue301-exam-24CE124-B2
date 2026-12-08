@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
+import AdminLoginPage from './pages/AdminLoginPage';
+import AdminPanel from './pages/AdminPanel';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import DoctorLoginPage from './pages/DoctorLoginPage';
 import LoginPage from './pages/LoginPage';
@@ -17,6 +19,7 @@ const App = () => {
         <Routes>
           <Route path="/" element={<LoginPage />} />
           <Route path="/doctor-login" element={<DoctorLoginPage />} />
+          <Route path="/admin-login" element={<AdminLoginPage />} />
           <Route
             path="/book"
             element={
@@ -42,6 +45,14 @@ const App = () => {
                 >
                   <DoctorPanel />
                 </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AdminPanel />
               </ProtectedRoute>
             }
           />

@@ -1,5 +1,7 @@
+const bcrypt = require('bcrypt');
 const Doctor = require('../models/Doctor');
 const Appointment = require('../models/Appointment');
+const User = require('../models/User');
 const { cache, DOCTORS_CACHE_KEY } = require('../utils/cache');
 const { ALLOWED_TIME_SLOTS } = require('../utils/constants');
 const { isSlotPastIst, parseUtcMidnight } = require('../utils/dateUtils');
@@ -30,6 +32,148 @@ const getDoctors = async (_req, res, next) => {
       data: doctors,
     });
   } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * GET /api/v1/doctors/me
+ * Returns the logged-in doctor's own Doctor profile.
+ */
+const getMyDoctorProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('doctorId');
+    if (!user || !user.doctorId) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor profile not found for this account.',
+      });
+    }
+
+    const doctor = await Doctor.findById(user.doctorId);
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor profile record does not exist.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: doctor,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * PATCH /api/v1/doctors/me/availability
+ * Allows the logged-in doctor to toggle their own availability and invalidates cache.
+ */
+const toggleMyAvailability = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('doctorId');
+    if (!user || !user.doctorId) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor profile not found for this account.',
+      });
+    }
+
+    const doctor = await Doctor.findById(user.doctorId);
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor profile record does not exist.',
+      });
+    }
+
+    if (req.body && typeof req.body.isAvailable === 'boolean') {
+      doctor.isAvailable = req.body.isAvailable;
+    } else {
+      doctor.isAvailable = !doctor.isAvailable;
+    }
+
+    await doctor.save();
+    cache.del(DOCTORS_CACHE_KEY);
+
+    return res.status(200).json({
+      success: true,
+      data: doctor,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/v1/doctors
+ * Admin-only endpoint to create a new doctor profile + login credentials.
+ */
+const createDoctor = async (req, res, next) => {
+  let createdDoctor = null;
+  try {
+    const {
+      name,
+      email,
+      phone,
+      password,
+      specialization,
+      consultationFee,
+      qualification = '',
+      experienceYears = 0,
+      clinicRoom = '',
+      isAvailable = true,
+    } = req.body;
+
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password is required and must be at least 6 characters long.',
+      });
+    }
+
+    const existingUser = await User.findOne({
+      email: String(email || '').toLowerCase().trim(),
+    });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this email already exists.',
+      });
+    }
+
+    createdDoctor = await Doctor.create({
+      name,
+      specialization,
+      consultationFee: Number(consultationFee),
+      qualification,
+      experienceYears: Number(experienceYears) || 0,
+      clinicRoom,
+      isAvailable: Boolean(isAvailable),
+    });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await User.create({
+      name: createdDoctor.name,
+      email,
+      phone,
+      password: hashedPassword,
+      role: 'doctor',
+      doctorId: createdDoctor._id,
+    });
+
+    cache.del(DOCTORS_CACHE_KEY);
+
+    return res.status(201).json({
+      success: true,
+      data: createdDoctor,
+    });
+  } catch (err) {
+    if (createdDoctor) {
+      await Doctor.findByIdAndDelete(createdDoctor._id).catch(() => {});
+    }
     next(err);
   }
 };
@@ -96,7 +240,7 @@ const getDoctorSlots = async (req, res, next) => {
 
 /**
  * PATCH /api/v1/doctors/:id
- * Doctor-only endpoint to toggle availability and invalidate the doctors cache.
+ * Doctor (own record) or Admin can update availability/details and invalidate the doctors cache.
  */
 const toggleDoctorAvailability = async (req, res, next) => {
   try {
@@ -108,9 +252,42 @@ const toggleDoctorAvailability = async (req, res, next) => {
       });
     }
 
+    if (req.user.role === 'doctor') {
+      const doctorUser = await User.findById(req.user.id).select('doctorId');
+      if (
+        doctorUser?.doctorId &&
+        doctorUser.doctorId.toString() !== doctor._id.toString()
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: you can only update your own availability.',
+        });
+      }
+    }
+
+    if (req.user.role === 'admin' && req.body) {
+      const allowedFields = [
+        'name',
+        'specialization',
+        'consultationFee',
+        'qualification',
+        'experienceYears',
+        'clinicRoom',
+      ];
+      for (const field of allowedFields) {
+        if (req.body[field] !== undefined) {
+          doctor[field] = req.body[field];
+        }
+      }
+    }
+
     if (req.body && typeof req.body.isAvailable === 'boolean') {
       doctor.isAvailable = req.body.isAvailable;
-    } else {
+    } else if (
+      req.body?.consultationFee === undefined &&
+      req.body?.specialization === undefined &&
+      req.body?.name === undefined
+    ) {
       doctor.isAvailable = !doctor.isAvailable;
     }
 
@@ -126,8 +303,38 @@ const toggleDoctorAvailability = async (req, res, next) => {
   }
 };
 
+/**
+ * DELETE /api/v1/doctors/:id
+ * Admin-only endpoint to remove a doctor and their login account, invalidating cache.
+ */
+const deleteDoctor = async (req, res, next) => {
+  try {
+    const doctor = await Doctor.findByIdAndDelete(req.params.id);
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor not found.',
+      });
+    }
+
+    await User.deleteMany({ doctorId: doctor._id });
+    cache.del(DOCTORS_CACHE_KEY);
+
+    return res.status(200).json({
+      success: true,
+      message: `Removed ${doctor.name} from the clinic.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getDoctors,
+  getMyDoctorProfile,
+  toggleMyAvailability,
+  createDoctor,
   getDoctorSlots,
   toggleDoctorAvailability,
+  deleteDoctor,
 };

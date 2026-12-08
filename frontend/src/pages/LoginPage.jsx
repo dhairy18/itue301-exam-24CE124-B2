@@ -17,6 +17,7 @@ const LoginPage = () => {
   const navigate = useNavigate();
 
   if (token) {
+    if (role === 'admin') return <Navigate to="/admin" replace />;
     return <Navigate to={role === 'doctor' ? '/doctor' : '/book'} replace />;
   }
 

@@ -75,8 +75,8 @@ const MyAppointmentsPage = () => {
     };
   }, [role, token, logout, navigate]);
 
-  if (role === 'doctor') {
-    return <Navigate to="/doctor" replace />;
+  if (role === 'doctor' || role === 'admin') {
+    return <Navigate to={role === 'admin' ? '/admin' : '/doctor'} replace />;
   }
 
   const handleCancel = async (appointmentNo) => {

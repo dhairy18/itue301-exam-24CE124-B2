@@ -7,9 +7,22 @@ const NavBar = () => {
   const location = useLocation();
 
   const handleLogout = () => {
-    const wasDoctor = role === 'doctor';
+    const currentRole = role;
     logout();
-    navigate(wasDoctor ? '/doctor-login' : '/');
+    if (currentRole === 'doctor') {
+      navigate('/doctor-login');
+    } else if (currentRole === 'admin') {
+      navigate('/admin-login');
+    } else {
+      navigate('/');
+    }
+  };
+
+  const getHomeRoute = () => {
+    if (!token) return '/';
+    if (role === 'admin') return '/admin';
+    if (role === 'doctor') return '/doctor';
+    return '/book';
   };
 
   const isActive = (path) => (location.pathname === path ? 'nav-link active' : 'nav-link');
@@ -17,7 +30,7 @@ const NavBar = () => {
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <Link to={token ? (role === 'doctor' ? '/doctor' : '/book') : '/'} className="brand">
+        <Link to={getHomeRoute()} className="brand">
           <span className="brand-mark">+</span>
           <span>MediSlot</span>
         </Link>
@@ -30,6 +43,9 @@ const NavBar = () => {
               </Link>
               <Link to="/doctor-login" className={isActive('/doctor-login')}>
                 Doctor Login
+              </Link>
+              <Link to="/admin-login" className={isActive('/admin-login')}>
+                Admin Login
               </Link>
             </>
           )}
@@ -48,6 +64,12 @@ const NavBar = () => {
           {token && role === 'doctor' && (
             <Link to="/doctor" className={isActive('/doctor')}>
               Doctor Panel
+            </Link>
+          )}
+
+          {token && role === 'admin' && (
+            <Link to="/admin" className={isActive('/admin')}>
+              Admin Panel
             </Link>
           )}
         </nav>

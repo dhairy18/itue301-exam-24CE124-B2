@@ -164,7 +164,14 @@ const login = async (req, res, next) => {
     if (portal === 'doctor' && user.role !== 'doctor') {
       return res.status(403).json({
         success: false,
-        message: 'This is the Doctor login portal. Please sign in through the Patient Portal.',
+        message: 'This is the Doctor login portal. Please sign in through the appropriate portal.',
+      });
+    }
+
+    if (portal === 'admin' && user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin privileges required. Please use the Patient or Doctor portal.',
       });
     }
 

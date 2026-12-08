@@ -37,6 +37,8 @@ const DoctorPanel = () => {
   const { user, token, role, logout } = useAuth();
   const navigate = useNavigate();
 
+  const [doctorProfile, setDoctorProfile] = useState(null);
+  const [togglingAvailability, setTogglingAvailability] = useState(false);
   const [appointments, setAppointments] = useState([]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -52,15 +54,21 @@ const DoctorPanel = () => {
       setError('');
 
       try {
-        const apptRes = await apiRequest('/api/v1/appointments', { method: 'GET' }, token);
+        const [profileRes, apptRes] = await Promise.all([
+          apiRequest('/api/v1/doctors/me', { method: 'GET' }, token),
+          apiRequest('/api/v1/appointments', { method: 'GET' }, token),
+        ]);
 
-        if (apptRes.status === 401) {
+        if (apptRes.status === 401 || profileRes.status === 401) {
           logout();
           navigate('/doctor-login');
           return;
         }
 
         if (!ignore) {
+          if (profileRes.ok) {
+            setDoctorProfile(profileRes.data?.data || null);
+          }
           if (apptRes.ok) {
             setAppointments(apptRes.data?.data || []);
           } else {
@@ -81,8 +89,40 @@ const DoctorPanel = () => {
   }, [role, token, logout, navigate]);
 
   if (role !== 'doctor') {
-    return <Navigate to="/my-appointments" replace />;
+    return <Navigate to={role === 'admin' ? '/admin' : '/my-appointments'} replace />;
   }
+
+  const handleToggleMyAvailability = async () => {
+    setMessage('');
+    setError('');
+    setTogglingAvailability(true);
+    try {
+      const { ok, status, data } = await apiRequest(
+        '/api/v1/doctors/me/availability',
+        { method: 'PATCH' },
+        token
+      );
+      if (status === 401) {
+        logout();
+        navigate('/doctor-login');
+        return;
+      }
+      if (!ok) {
+        setError(data.message || 'Could not update your availability.');
+        return;
+      }
+      setDoctorProfile(data.data);
+      setMessage(
+        data.data.isAvailable
+          ? 'You are now marked as Available for new patient bookings.'
+          : 'You are now marked as Not Available. New bookings are paused.'
+      );
+    } catch {
+      setError('Network error while updating availability.');
+    } finally {
+      setTogglingAvailability(false);
+    }
+  };
 
   const handleAdvanceStatus = async (appointmentId) => {
     setMessage('');
@@ -131,24 +171,54 @@ const DoctorPanel = () => {
         <div>
           <h1>Doctor Panel</h1>
           <p className="subtitle">
-            Welcome, {user?.name || 'Doctor'} — manage your patient OPD queue and consultation flow.
+            Welcome, {doctorProfile?.name || user?.name || 'Doctor'}
+            {doctorProfile?.specialization ? ` · ${doctorProfile.specialization}` : ''}
+            {doctorProfile?.clinicRoom ? ` · ${doctorProfile.clinicRoom}` : ''}
           </p>
         </div>
 
-        <div className="filter-control">
-          <label htmlFor="doc-status-filter">Filter Queue</label>
-          <select
-            id="doc-status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="All">All Appointments</option>
-            <option value="booked">Booked</option>
-            <option value="checked-in">Checked-In</option>
-            <option value="in-consultation">In Consultation</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+        <div className="doctor-header-controls">
+          {doctorProfile && (
+            <div className="availability-switch-card">
+              <span
+                className={`status-pill ${
+                  doctorProfile.isAvailable ? 'avail-on' : 'avail-off'
+                }`}
+              >
+                {doctorProfile.isAvailable ? 'Available' : 'Not Available'}
+              </span>
+              <button
+                type="button"
+                disabled={togglingAvailability}
+                onClick={handleToggleMyAvailability}
+                className={`btn btn-sm ${
+                  doctorProfile.isAvailable ? 'btn-danger-outline' : 'btn-primary'
+                }`}
+              >
+                {togglingAvailability
+                  ? 'Updating...'
+                  : doctorProfile.isAvailable
+                  ? 'Mark Not Available'
+                  : 'Mark Available'}
+              </button>
+            </div>
+          )}
+
+          <div className="filter-control">
+            <label htmlFor="doc-status-filter">Filter Queue</label>
+            <select
+              id="doc-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="All">All Appointments</option>
+              <option value="booked">Booked</option>
+              <option value="checked-in">Checked-In</option>
+              <option value="in-consultation">In Consultation</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
         </div>
       </div>
 

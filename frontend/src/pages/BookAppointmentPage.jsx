@@ -97,8 +97,8 @@ const BookAppointmentPage = () => {
     fetchSlots(doctorId, date);
   }, [role, doctorId, date, fetchSlots]);
 
-  if (role === 'doctor') {
-    return <Navigate to="/doctor" replace />;
+  if (role === 'doctor' || role === 'admin') {
+    return <Navigate to={role === 'admin' ? '/admin' : '/doctor'} replace />;
   }
 
   // Derive payable fee during render instead of storing in separate state
@@ -175,6 +175,10 @@ const BookAppointmentPage = () => {
       <div className="card">
         {loadingDoctors ? (
           <div className="loading-box">Loading available doctors...</div>
+        ) : doctors.length === 0 ? (
+          <div className="empty-state">
+            No doctors have been added to the clinic yet. Please ask the clinic Admin to add doctors from the Admin Panel.
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="form-stack">
             <div className="form-group">
@@ -190,7 +194,8 @@ const BookAppointmentPage = () => {
                 </option>
                 {doctors.map((doc) => (
                   <option key={doc._id} value={doc._id}>
-                    {doc.name} — {doc.specialization} (₹{doc.consultationFee})
+                    {doc.name} — {doc.specialization}
+                    {doc.qualification ? ` (${doc.qualification})` : ''} · ₹{doc.consultationFee}
                     {!doc.isAvailable ? ' [Unavailable]' : ''}
                   </option>
                 ))}
